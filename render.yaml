@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: context-war
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+
+
+
+
+
+
+
+
+
+
