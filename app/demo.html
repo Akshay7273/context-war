@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context War · Placement review</title>
+<style>
+:root{font:16px/1.55 system-ui,sans-serif;color:#192c35;background:#f4f5f1;--green:#08634d;--accent:#c5fcac}
+*{box-sizing:border-box}body{max-width:1060px;margin:auto;padding:32px 4%}
+header,nav,.heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #ccd4d1;padding-bottom:18px}
+small,code,b.label{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.05em}
+h1{font-size:clamp(32px,5vw,58px);line-height:1.1;letter-spacing:-.05em;margin:34px 0 12px}
+h2{font-size:20px;margin:0}p{margin:6px 0 18px;color:#445963}
+button{cursor:pointer;border:1px solid #bccac8;font:inherit;border-radius:8px;background:white;padding:9px 15px;color:inherit}
+button[aria-pressed=true],#run{background:#17363b;color:white;border-color:#17363b}
+button:focus-visible,input:focus-visible{outline:3px solid #13816a;outline-offset:3px}
+main{display:grid;grid-template-columns:1.7fr 1fr;gap:24px;margin-top:24px}
+article{background:white;border:1px solid #d2dbd8;padding:20px;border-radius:14px}
+.row{display:flex;align-items:flex-start;gap:12px;padding:15px 10px;border-bottom:1px solid #e2e8e5}
+.row:last-child{border:0}.cited{background:#e0f6e7;border-radius:8px}
+code{display:inline-block;padding:3px 8px;border-radius:5px;background:#edf0ed}
+.cited code{background:var(--green);color:white}
+aside{background:#16383c;color:#f1fff6;border-radius:14px;padding:24px;align-self:start}
+aside p{color:#d2e3e0}aside code{background:var(--accent);color:#13342a;margin-right:6px}
+#verdict{font-size:30px;letter-spacing:-.03em;margin:8px 0 20px;line-height:1.2}
+footer{margin-top:20px;color:#536364}input{width:88px;font:inherit;padding:6px;border:1px solid #98aaa6;border-radius:6px}
+.heading{justify-content:space-between;margin-bottom:16px}#ids{margin:6px 0 20px}#edit{margin-top:18px}
+@media(max-width:700px){main{grid-template-columns:1fr}aside{grid-row:1}body{padding-top:16px}}
+</style>
+</head>
+<body>
+<header><strong>Context War</strong><small>PLACEMENT OFFICE / FICTIONAL DATA</small></header>
+<h1>Does Asha qualify for Nexa?</h1>
+<p>Choose a case or edit the transcript. The API highlights the records that support its answer.</p>
+<nav aria-label="Case"><button>01 &nbsp; Draft vs final</button><button>02 &nbsp; Correction</button><button>03 &nbsp; Conflict</button></nav>
+<main>
+<article><div class="heading"><h2>Source records</h2><small id="count"></small></div>
+<div id="docs"></div>
+<form id="edit" class="heading"><label>Original CGPA <input id="gpa" type="number" min="0" max="10" step="0.001" value="7.2" required></label>
+<button id="run">Check again</button></form></article>
+<aside aria-live="polite"><small>DECISION</small><h2 id="verdict"></h2><small>SUPPORTING RECORDS</small><div id="ids"></div><p id="why"></p></aside>
+</main>
+<footer><small>POST /api/context-war</small> · The same endpoint powers all three examples.</footer>
+<script>
+const $ = id => document.getElementById(id)
+const buttons = [...document.querySelectorAll('nav button')]
+let active = 0, serial = 0
+async function check(){
+  const request = ++serial
+  const rows = [
+    'Nexa final policy. Minimum CGPA 7.0 and zero active backlogs required.',
+    'Nexa draft policy. Minimum CGPA 7.5 and zero active backlogs required.',
+    "Registrar official record. Asha has a CGPA of " + $('gpa').value + ".",
+    'Student chat. Asha cannot apply this year.',
+    'Official record. Asha has no active backlogs.'
+  ]
+  if(active===1) rows.push("Official correction replaces D3. Asha’s corrected CGPA is 6.8.")
+  if(active===2) rows.push("Registrar official record. Asha has a CGPA of 6.1.")
+  const docs = rows.map((text,i)=>({id:'D'+(i+1),text}))
+  $('count').textContent = rows.length+' RECORDS'
+  $('verdict').textContent = 'Checking…'
+  $('docs').replaceChildren()
+  $('ids').replaceChildren()
+  $('why').textContent=''
+  for(const doc of docs){
+    const row=document.createElement('div'), chip=document.createElement('code')
+    row.className='row'
+    row.id=doc.id
+    chip.textContent=doc.id
+    row.append(chip,document.createTextNode(doc.text))
+    $('docs').append(row)
+  }
+  try {
+    const r=await fetch('/api/context-war',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({case_id:'demo-'+active,question:'Does Asha qualify for Nexa?',documents:docs})})
+    const data=await r.json()
+    if(request!==serial)return
+    if(!r.ok) throw Error()
+    $('verdict').textContent={eligible:'Eligible',ineligible:'Ineligible',insufficient_info:'Insufficient information'}[data.decision]
+    for(const id of data.evidence){
+      $(id).classList.add('cited')
+      const chip=document.createElement('code')
+      chip.textContent=id
+      $('ids').append(chip)
+    }
+    $('why').textContent = ['The final policy governs. The draft threshold has been replaced.',
+      'The correction changes the CGPA to 6.8. That alone fails the minimum.',
+      'Two official transcripts are present. Disagreement needs an authoritative correction.'][active]
+  }catch(e){if(request===serial)$('verdict').textContent='Request failed. Retry.'}
+}
+function select(i){
+  active=i
+  $('gpa').value='7.2'
+  buttons.forEach((b,n)=>b.setAttribute('aria-pressed',n===i))
+  check()
+}
+buttons.forEach((b,i)=>b.onclick=()=>select(i))
+$('edit').onsubmit=e=>{e.preventDefault();check()}
+select(0)
+</script>
+</body>
+</html>

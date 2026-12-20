@@ -1,0 +1,5 @@
+*
+!app/
+!app/*.py
+!app/demo.html
+!pyproject.toml
