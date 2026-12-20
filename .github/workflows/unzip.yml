@@ -1,0 +1,29 @@
+name: unzip
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  unzip:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          ls -la
+          mkdir -p /tmp/extract
+          unzip -o context-war.zip -d /tmp/extract
+          find /tmp/extract -maxdepth 3 | head -n 200
+          count=$(find /tmp/extract -mindepth 1 -maxdepth 1 | wc -l)
+          first=$(find /tmp/extract -mindepth 1 -maxdepth 1 | head -n 1)
+          if [ "$count" -eq 1 ] && [ -d "$first" ]; then cp -a "$first"/. .; else cp -a /tmp/extract/. .; fi
+          rm -f context-war.zip .github/workflows/unzip.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Extract context-war.zip contents to repo root"
+          git push
+
+#
+
